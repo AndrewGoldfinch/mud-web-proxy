@@ -369,13 +369,13 @@ This is the first production traffic on Debian 13 and systemd 257, so treat the
 
 ## Failure before routing
 
-Stop both new services and confirm they are inactive before touching the old
-host:
+Stop and disable both new services and confirm they are inactive before
+touching the old host:
 
 ```bash
 : "${NEW_HOST:?}"
 ssh "$NEW_HOST" \
-  'sudo systemctl stop mud-web-proxy caddy &&
+  'sudo systemctl disable --now mud-web-proxy caddy &&
    ! systemctl is-active --quiet mud-web-proxy &&
    ! systemctl is-active --quiet caddy'
 ```
@@ -477,8 +477,10 @@ Rollback puts production back on the unpatched Ubuntu kernel. Use it for an
 application-level failure on the new host, and plan the next attempt within
 days, not weeks.
 
-1. Stop the new host's proxy, then its edge, and check that the shutdown
-   flushed the store. This replaces the stop gate in
+1. Stop and disable the new host's proxy, then its edge, and check that the
+   shutdown flushed the store. Disabling both units keeps the Debian host
+   from serving production traffic again if it reboots after rollback. This
+   replaces the stop gate in
    [Infrastructure rollback](new-droplet-cutover.md#infrastructure-rollback),
    which checks only that the units are inactive:
 
@@ -487,14 +489,14 @@ days, not weeks.
    : "${NEW_HOST:?}"
    STOP_EPOCH="$(date -u +%s)"
    ssh "$NEW_HOST" \
-     'sudo systemctl stop mud-web-proxy &&
+     'sudo systemctl disable --now mud-web-proxy &&
       ! systemctl is-active --quiet mud-web-proxy'
    SHUTDOWN_LOG="$(
      ssh "$NEW_HOST" \
        "sudo journalctl -u mud-web-proxy --since '@$STOP_EPOCH' --no-pager -o cat"
    )"
    ssh "$NEW_HOST" \
-     'sudo systemctl stop caddy &&
+     'sudo systemctl disable --now caddy &&
       ! systemctl is-active --quiet caddy'
    if [[ "$SHUTDOWN_LOG" == *"shutdown: completed"* &&
      "$SHUTDOWN_LOG" != *"flush attested keys failed"* ]]; then
@@ -504,8 +506,9 @@ days, not weeks.
    fi
    ```
 
-   Both units are stopped either way. If the flush isn't confirmed (for
-   example, `ENOSPC`), the new host's file is its last successful save, and
+   Both units are stopped and disabled either way. If the flush isn't
+   confirmed (for example, `ENOSPC`), the new host's file is its last
+   successful save, and
    whatever the process held after that is gone with the process. Restarting
    the proxy can't bring it back. Record the gap in the private record and
    continue. Skipping the transfer would also lose every registration and
