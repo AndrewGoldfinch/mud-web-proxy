@@ -431,7 +431,7 @@ render_caddy() {
   local caddy_staging
 
   caddy_staging="$(mktemp /etc/caddy/.Caddyfile.mwp-105.XXXXXX)"
-  sed 's/^proxy\.example\.com /localhost /' \
+  sed 's/proxy\.example\.com/localhost/g' \
     "${REPO_ROOT}/deploy/caddy/Caddyfile.example" >"${caddy_staging}"
   grep -q '^localhost {' "${caddy_staging}" ||
     fail 'Caddy test hostname was not rendered'
