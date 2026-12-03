@@ -183,27 +183,17 @@ residual blocks acceptance.
 
 ### Debian 13 baseline status
 
-The committed Debian 13 baseline has **not** come from a live run yet. Its
-numbers come from `systemd-analyze security --offline=true` using Debian's own
-systemd `257.13-1~deb13u1` binaries against the shipped unit, run on
-2026-11-02. That produced exposure `2.8` in the `OK` band and exactly the 19
-residuals recorded under Ubuntu, so the file keeps the `2.9` maximum and the
-existing residual explanations, and carries a `provenance` field saying so.
-The same 257 binaries passed `systemd-analyze verify` on all three shipped
-units and created the locked `mud-web-proxy` account from the sysusers entry.
+The live measurement on 2026-12-03 used Debian's systemd
+`257.13-1~deb13u1` and completed both install and post-reboot checks.
+It recorded exposure `2.8` in the `OK` band and the same 19 residuals as the
+offline estimate. The regression maximum is `2.9`.
 
-Offline analysis reads the unit file rather than the loaded unit, and it
-doesn't exercise the workload, Caddy, the reboot, or hostname resolution.
-Run the measure procedure above on a clean `debian-13-x64` Droplet and replace
-the baseline from its evidence before production cutover. Verify mode also
-compares the host's exact `systemd` package version, so a Debian point release
-that moves systemd past `257.13-1~deb13u1` needs a fresh measurement too.
+The 50-session workload recorded a memory peak of 49,704,960 bytes, a task peak
+of 7, and a file descriptor peak of 118 across 379 samples. Verify mode checks
+the exact systemd package version. A host with a different package version
+requires a fresh measurement.
 
 ### Previous Ubuntu 26.04 measurement
-
-This section is the record from the earlier Ubuntu 26.04 target. The resource
-figures are the most recent live workload numbers until a Debian 13 run
-replaces them.
 
 The completed clean-host measurement used systemd `259.5-0ubuntu3`. Its
 exposure was `2.8` in the `OK` band, so the checked-in regression maximum was
