@@ -2,6 +2,9 @@ import { z } from 'zod';
 
 /** The challenge endpoint hands back a nonce; nothing else is read. */
 const challengeSchema = z.looseObject({ nonce: z.string().optional() });
+const registerResponseSchema = z.looseObject({
+  code: z.enum(['attestation_rejected', 'attestation_unavailable']),
+});
 
 /** The proxy frames this client reacts to, by the fields it reacts on. */
 const acceptanceFrameSchema = z.looseObject({
@@ -92,14 +95,20 @@ const exerciseCaLoader = async (): Promise<void> => {
     }),
   });
   const responseBody = await registerResponse.text();
-  if (registerResponse.status !== 400) {
-    fail(`invalid certificate chain returned ${registerResponse.status}`);
+  const result = registerResponseSchema.safeParse(JSON.parse(responseBody));
+  if (!result.success) {
+    fail(`register returned an unrecognised body: ${responseBody}`);
   }
-  if (responseBody.includes('Apple root CA not found')) {
+  if (result.data.code === 'attestation_unavailable') {
     fail(`App Attest CA loader failed: ${responseBody}`);
   }
-  if (!/(certificate|asn1|pem|header|wrong tag)/i.test(responseBody)) {
-    fail(`request did not reach certificate parsing: ${responseBody}`);
+  if (
+    registerResponse.status !== 400 ||
+    result.data.code !== 'attestation_rejected'
+  ) {
+    fail(
+      `certificate probe returned ${registerResponse.status}: ${responseBody}`,
+    );
   }
   console.log('systemd-acceptance-client: ca-loaded');
 };
