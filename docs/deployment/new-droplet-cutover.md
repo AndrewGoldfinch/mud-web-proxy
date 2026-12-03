@@ -423,7 +423,33 @@ Before changing public routing:
    jq -e 'type == "object"' "$FINAL_TEMP" >/dev/null
    POST_STOP_COUNT="$(jq -er 'length' "$FINAL_TEMP")"
    [[ "$POST_STOP_COUNT" =~ ^[0-9]+$ ]]
-   ((POST_STOP_COUNT >= PRE_STOP_FLOOR))
+   case "${APP_ATTEST_TRANSFER_POLICY:-legacy}" in
+     legacy) ((POST_STOP_COUNT >= PRE_STOP_FLOOR)) ;;
+     v4)
+       : "${APP_ATTEST_STOP_TIME:?}"
+       PRE_STOP_STORE="$STAGING_DIR/attested-keys.pre-stop.json"
+       [[ "$(sha256sum "$PRE_STOP_STORE" | awk '{print $1}')" == \
+         "$(<"$STAGING_DIR/attested-keys.pre-stop.sha256")" ]]
+       jq -e --argjson stopped "$APP_ATTEST_STOP_TIME" \
+         --slurpfile base "$PRE_STOP_STORE" '
+           def activity:
+             (.lastUsedAt // .registeredAt) as $stamp
+             | (try ($stamp | capture(
+                 "^(?<seconds>[^.]+)(?<fraction>\\.[0-9]+)?Z$"
+               ) | ((.seconds + "Z") | fromdateiso8601)
+                 + ((.fraction // "0") | tonumber)) catch null) // null;
+           . as $final
+           | $base[0] | to_entries
+           | all(.key as $id | ($final | has($id)) or
+               (.value | activity as $time
+                | $time != null and ($stopped - $time > 7776000)))
+         ' "$FINAL_TEMP" >/dev/null || {
+           echo 'Final store is missing keys whose expiry could not be verified' >&2
+           exit 1
+         }
+       ;;
+     *) echo 'Unknown App Attest transfer policy' >&2; exit 1 ;;
+   esac
    POST_STOP_SHA256="$(sha256sum "$FINAL_TEMP" | awk '{print $1}')"
    [[ "$POST_STOP_SHA256" =~ ^[0-9a-f]{64}$ ]]
    POST_STOP_STAT="$(
@@ -450,12 +476,16 @@ Before changing public routing:
    chmod 0600 "$FINAL_STORE" "$STAGING_DIR"/attested-keys.post-stop.*
    ```
 
-This block validates JSON before calculating its count, requires both counts
-to be decimal integers, persists the final count, and accepts the final file
-only after every gate passes. If it exits nonzero, run
+This block records the validated final count and checksum. The legacy transfer
+requires the pre-stop count floor. The [native v4 move](ubuntu-to-debian-move.md#2-copy-and-install-the-final-store)
+uses the `v4` policy, which allows missing keys whose recorded activity is
+more than 90 days before the old host's stop time. If a missing key might
+have been evicted at the capacity limit, investigate before continuing.
+The two snapshots alone cannot establish when the store reached that limit
+or which key was least recently active at the time. If the block exits nonzero, run
 [Failure before routing changes](#failure-before-routing-changes) immediately,
 and abort the window. Don't run any new-host install, service-start, or
-routing command with an invalid or smaller final store.
+routing command after a failed snapshot check.
 
 Install and verify the valid final store before the first service start. This
 single strict block is the aggregate checksum and count pre-start gate. It writes
@@ -481,14 +511,18 @@ LOCAL_FINAL_COUNT="$(jq -er 'length' "$FINAL_STORE")"
 RECORDED_FINAL_COUNT="$(
   <"$STAGING_DIR/attested-keys.post-stop.count"
 )"
-PRE_STOP_FLOOR="$(
-  <"$STAGING_DIR/attested-keys.pre-stop.count"
-)"
 [[ "$LOCAL_FINAL_COUNT" =~ ^[0-9]+$ ]]
 [[ "$RECORDED_FINAL_COUNT" =~ ^[0-9]+$ ]]
-[[ "$PRE_STOP_FLOOR" =~ ^[0-9]+$ ]]
 [[ "$LOCAL_FINAL_COUNT" == "$RECORDED_FINAL_COUNT" ]]
-((LOCAL_FINAL_COUNT >= PRE_STOP_FLOOR))
+case "${APP_ATTEST_TRANSFER_POLICY:-legacy}" in
+  legacy)
+    PRE_STOP_FLOOR="$(<"$STAGING_DIR/attested-keys.pre-stop.count")"
+    [[ "$PRE_STOP_FLOOR" =~ ^[0-9]+$ ]]
+    ((LOCAL_FINAL_COUNT >= PRE_STOP_FLOOR))
+    ;;
+  v4) ;;
+  *) echo 'Unknown App Attest transfer policy' >&2; exit 1 ;;
+esac
 
 LOCAL_FINAL_SHA256="$(sha256sum "$FINAL_STORE" | awk '{print $1}')"
 RECORDED_FINAL_SHA256="$(

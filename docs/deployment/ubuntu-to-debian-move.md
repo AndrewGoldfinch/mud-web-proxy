@@ -6,7 +6,8 @@ Production runs the native systemd layout on an Ubuntu 26.04 Droplet. This
 runbook moves it to a fresh Debian 13 Droplet (`debian-13-x64`). On 2026-11-02,
 Ubuntu's kernel was still unpatched for CVE-2026-98432, a remotely triggerable
 use-after-free in IPv4 TCP SYNACK handling (CVSS 9.8). Debian had shipped the
-fix in DSA-6568-1, kernel `6.12.113-1`, on 2026-10-16.
+fix in DSA-6568-1, kernel `6.12.113-1`, on 2026-10-16. Ubuntu has since
+published a fix for its generic kernel in `7.0.0-43.43`.
 
 Only the operating system and the Droplet change:
 
@@ -34,6 +35,10 @@ this repository, as before.
 
 ## Hard prerequisites
 
+Apply [the Ubuntu kernel fix](#verify-the-running-ubuntu-kernel) while
+preparing Debian acceptance. If patching requires a reboot, schedule it on
+the old host independently of the migration window.
+
 Don't schedule the window until all of these hold:
 
 1. **Debian 13 host acceptance passed on real Droplets.** Run the measure and
@@ -48,6 +53,31 @@ Don't schedule the window until all of these hold:
    entries suggest an intrusion, stop. Handle it as an incident, not a move.
 3. **A decision on every secret in the [rotation table](#secret-rotation).**
    Record each decision in the private record.
+
+## Verify the running Ubuntu kernel
+
+On the Ubuntu host, identify the running kernel flavor and image package
+version:
+
+```bash
+running="$(uname -r)"
+printf '%s\n' "$running"
+dpkg-query -W -f='${Package} ${Version} ${source:Package}\n' "linux-image-$running"
+```
+
+Use the Ubuntu 26.04 row for that kernel flavor in the
+[Ubuntu security tracker](https://ubuntu.com/security/CVE-2026-98432). For
+`-generic`, use the `linux` row and compare the image package version with
+`dpkg --compare-versions "$version" ge 7.0.0-43.43`, where `version` is the
+reported package version. For other flavors, use their own published fixed
+version. If the signed image package is absent, identify the installed
+package that provides the running image and verify its version against the
+matching tracker row.
+
+Install the fixed image for the host's flavor, reboot, and repeat the check.
+Record the running release, package version, and tracker entry in the
+private record. Require this check to pass before restoring public traffic to
+Ubuntu on either recovery path.
 
 ## Read the old host
 
@@ -123,9 +153,8 @@ with these differences:
 
 - **Old App Attest path:** fixed at `/var/lib/mud-web-proxy/attested-keys.json`.
 - **Old supervisor and ingress commands:** these are now the standard native
-  units, so this page states them. Ingress block: `systemctl stop caddy`.
-  Supervisor stop: `systemctl stop mud-web-proxy`. Restart and restore:
-  `systemctl start mud-web-proxy`, then `systemctl start caddy`.
+  units. Disable both at cutover, then stop `mud-web-proxy` before `caddy`.
+  Recovery re-enables both in the same order.
 - **Add:** the old host's release version, `previous` value (without the
   `releases/` prefix), and Bun runtime path, as read above.
 - **Add:** the exact command that moves the old Droplet onto an
@@ -265,6 +294,9 @@ Announce the window. Every session disconnects.
 
 ### 1. Stop the old service first, then its edge
 
+Disable both units before stopping either, so a reboot during cutover
+cannot restart the old services while clients still have its address cached.
+
 This order differs from the legacy runbook on purpose. v4's shutdown makes the
 service unready, drains, sends clients `1001 Server restarting`, closes the
 listener, and **then** flushes the App Attest store. Stopping the proxy while
@@ -276,7 +308,10 @@ set -euo pipefail
 : "${OLD_HOST:?}"
 STOP_EPOCH="$(date -u +%s)"
 ssh "$OLD_HOST" \
-  'sudo systemctl stop mud-web-proxy &&
+  'sudo systemctl disable mud-web-proxy caddy &&
+   [[ "$(systemctl is-enabled mud-web-proxy)" == disabled ]] &&
+   [[ "$(systemctl is-enabled caddy)" == disabled ]] &&
+   sudo systemctl stop mud-web-proxy &&
    ! systemctl is-active --quiet mud-web-proxy'
 # src/shutdown.ts logs `shutdown: ${reason}`, where reason is `completed` or
 # `deadline`. Only `completed` guarantees the flush step ran to the end.
@@ -289,15 +324,18 @@ SHUTDOWN_LOG="$(
 ssh "$OLD_HOST" \
   'sudo systemctl stop caddy &&
    ! systemctl is-active --quiet caddy'
+APP_ATTEST_STOP_TIME="$(ssh "$OLD_HOST" 'date -u +%s')"
 ```
 
 If the shutdown checks fail, the store may be missing the last few seconds of
-registrations. Don't continue. Start the old service again (`systemctl start
-mud-web-proxy`, then `systemctl start caddy`), confirm health, and reschedule.
+registrations. Stop the cutover, [verify the running Ubuntu kernel](#verify-the-running-ubuntu-kernel),
+then run `systemctl enable --now mud-web-proxy` followed by
+`systemctl enable --now caddy`. Confirm health and reschedule.
 
 ### 2. Copy and install the final store
 
-Run the post-stop copy (step 4 of
+Set `APP_ATTEST_TRANSFER_POLICY=v4` and keep `APP_ATTEST_STOP_TIME` from step
+1 in the same shell. Run the post-stop copy (step 4 of
 [Cutover window](new-droplet-cutover.md#cutover-window)), then the install,
 start, and loopback-health block that follows it, with the same
 `OLD_KEYS_PATH`, `STAGING_DIR`, and `NEW_HOST`. Skip that runbook's steps 1 to 3. The previous section replaced them.
@@ -466,16 +504,17 @@ Run it as its own script, because it ends with `exit`.
   Don't restore or start the old service. Stop and investigate, as for
   `MISSING`.
 
-Then on the old host run `systemctl start mud-web-proxy`, wait for
-`curl --fail http://127.0.0.1:6200/health`, run `systemctl start caddy`, and
+Then [verify the running Ubuntu kernel](#verify-the-running-ubuntu-kernel).
+On the old host run `systemctl enable --now mud-web-proxy`, wait for
+`curl --fail http://127.0.0.1:6200/health`, run `systemctl enable --now caddy`, and
 check public health and a complete session. Routing never moved, so nothing
 else needs undoing.
 
 ## Rollback after routing
 
-Rollback puts production back on the unpatched Ubuntu kernel. Use it for an
-application-level failure on the new host, and plan the next attempt within
-days, not weeks.
+Before beginning rollback, [verify the running Ubuntu kernel](#verify-the-running-ubuntu-kernel)
+while Debian is still serving. Keep traffic on Debian until the Ubuntu check
+passes.
 
 1. Stop and disable the new host's proxy, then its edge, and check that the
    shutdown flushed the store. Disabling both units keeps the Debian host
@@ -612,7 +651,9 @@ days, not weeks.
    operator tools that now hold the new values fail against the old host
    until you carry those lines over the same way.
 
-5. Run the routing-reverse command. On the old host run
+5. Reconfirm the running Ubuntu kernel passes the check above. If the old
+   host is already isolated, restore its original Cloud Firewall using the
+   recorded command. Then run the routing-reverse command. On the old host run
    `systemctl enable --now mud-web-proxy`, wait for loopback health, then run
    `systemctl enable --now caddy`. The old host still holds its own valid
    certificate, so there is no TLS gap on the way back.
@@ -622,17 +663,12 @@ days, not weeks.
 
 The seven-day retention and the five deletion conditions in
 [Old-Droplet retention and deletion](new-droplet-cutover.md#old-droplet-retention-and-deletion)
-still apply. Two things change, because the old host is the vulnerable one:
+still apply.
 
 - **Isolate it once acceptance passes.** Move the old Droplet to a Cloud
-  Firewall that allows only administrative SSH, with no public 80 or 443. Then
-  run `systemctl disable mud-web-proxy caddy` on it, so that a reboot during
-  retention doesn't bring the old edge back on its own public address. Leave the
-  Droplet powered on with its state untouched. Rollback step 5 re-enables both
-  units.
-- **Let Ubuntu patch it if it can.** If Ubuntu publishes the kernel fix during
-  retention, unattended upgrades may install it. That is fine. Don't reboot the
-  old host just to pick it up unless you need it as a rollback target.
+  Firewall that allows only administrative SSH, with no public 80 or 443.
+  Leave the Droplet powered on with both units disabled. Rollback step 5
+  re-enables them.
 
 At deletion, revoke the old APNS key if you rotated it, along with any other
 rotated credential whose old value only the old host still used. Record who did
