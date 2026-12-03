@@ -482,10 +482,16 @@ uses the `v4` policy, which allows missing keys whose recorded activity is
 more than 90 days before the old host's stop time. If a missing key might
 have been evicted at the capacity limit, investigate before continuing.
 The two snapshots alone cannot establish when the store reached that limit
-or which key was least recently active at the time. If the block exits nonzero, run
-[Failure before routing changes](#failure-before-routing-changes) immediately,
-and abort the window. Don't run any new-host install, service-start, or
-routing command after a failed snapshot check.
+or which key was least recently active at the time.
+
+If the block exits nonzero, abort the window and immediately follow the recovery
+procedure for your transfer policy:
+
+- `legacy`: [Failure before routing changes](#failure-before-routing-changes).
+- `v4`: [Failure before routing](ubuntu-to-debian-move.md#failure-before-routing).
+
+Don't run any new-host install, service-start, or routing command after a failed
+snapshot check.
 
 Install and verify the valid final store before the first service start. This
 single strict block is the aggregate checksum and count pre-start gate. It writes
