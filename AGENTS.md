@@ -2,6 +2,12 @@
 
 This file provides guidance to agentic coding assistants working in this repository.
 
+## Agent Workflow
+
+Use the repository's validation commands and working agreement. Skip
+Superpowers workflows for this repository unless the user explicitly asks
+for one. Treat plans under `docs/superpowers/` as historical records.
+
 ## Project Overview
 
 mud-web-proxy is a WebSocket-to-Telnet proxy for MUD/MUSH/MOO game servers.
