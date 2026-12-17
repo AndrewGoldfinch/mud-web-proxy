@@ -32,6 +32,7 @@ const NEW_ENV = 39;
 const CHARSET = 42;
 const MSDP = 69;
 const MCCP2 = 86;
+const MSP = 90;
 const MXP = 91;
 const GMCP = 201;
 
@@ -113,6 +114,7 @@ export class TelnetParser {
   private gmcpNegotiated = false;
   private ttypeNegotiated = false;
   private msdpNegotiated = false;
+  private mspNegotiated = false;
   private erionSoundpackEnabled = false;
   private mxpNegotiated = false;
   private newEnvNegotiated = false;
@@ -390,6 +392,20 @@ export class TelnetParser {
         }
         break;
 
+      case MSP:
+        // Sound tags arrive in the text stream, which is forwarded unchanged
+        if (cmd === WILL && !this.mspNegotiated) {
+          this.mspNegotiated = true;
+          this.writeToMud(Buffer.from([IAC, DO, MSP]));
+        } else if (cmd === WONT && this.mspNegotiated) {
+          this.mspNegotiated = false;
+          this.writeToMud(Buffer.from([IAC, DONT, MSP]));
+        } else if (cmd === DO) {
+          // Only the MUD sends sound tags
+          this.writeToMud(Buffer.from([IAC, WONT, MSP]));
+        }
+        break;
+
       case MXP:
         // Refuse MXP — client doesn't render it and markup leaks into text
         if (!this.mxpNegotiated) {
@@ -618,6 +634,7 @@ export class TelnetParser {
     return (
       this.gmcpNegotiated ||
       this.ttypeNegotiated ||
+      this.mspNegotiated ||
       this.echoNegotiated ||
       this.sgaNegotiated ||
       this.nawsNegotiated ||
@@ -630,6 +647,7 @@ export class TelnetParser {
     if (this.gmcpNegotiated) opts.push('GMCP');
     if (this.ttypeNegotiated) opts.push('TTYPE');
     if (this.msdpNegotiated) opts.push('MSDP');
+    if (this.mspNegotiated) opts.push('MSP');
     if (this.mxpNegotiated) opts.push('MXP');
     if (this.newEnvNegotiated) opts.push('NEW-ENV');
     if (this.echoNegotiated) opts.push('ECHO');

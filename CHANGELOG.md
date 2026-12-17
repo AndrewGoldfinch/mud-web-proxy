@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Typed sessions now accept MSP (MUD Sound Protocol) when the MUD offers it.
+  The proxy used to refuse, so games such as Alter Aeon left sound off until
+  the player turned it on by hand. Clients must strip `!!SOUND(...)` and
+  `!!MUSIC(...)` lines from the text.
 - The native systemd deployment now targets Debian 13 (DigitalOcean
   `debian-13-x64`) instead of Ubuntu 26.04. Ubuntu's kernel was still
   unpatched for CVE-2026-98432 more than two weeks after Debian shipped
