@@ -235,6 +235,10 @@ timing.
 
 MUD output. `payload` is base64. Decode it, and don't render it directly.
 
+The proxy accepts MSP (MUD Sound Protocol) when the MUD offers it, so the text
+can contain `!!SOUND(...)` and `!!MUSIC(...)` lines. Remove them before display,
+even if you don't play sounds.
+
 ```json
 { "type": "data", "seq": 413, "payload": "SGVsbG8sIHdvcmxkLg==" }
 ```

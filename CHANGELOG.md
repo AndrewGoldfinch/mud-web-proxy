@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Typed sessions now accept MSP (MUD Sound Protocol) when the MUD offers it.
+  The proxy used to refuse, so games such as Alter Aeon left sound off until
+  the player turned it on by hand. Clients must strip `!!SOUND(...)` and
+  `!!MUSIC(...)` lines from the text.
+
 ### Changed
 
 - The native systemd deployment now targets Debian 13 (DigitalOcean
