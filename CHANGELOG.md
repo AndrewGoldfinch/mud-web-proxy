@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [4.2.0] - 2026-12-17
+
 ### Changed
 
 - Typed sessions now accept MSP (MUD Sound Protocol) when the MUD offers it.
@@ -29,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The deployment docs cover unattended security upgrades and kernel reboots
   on Debian, and no longer suggest installing `gh` from apt in the cutover
   runbook, which contradicted the systemd guide.
+- Update the ws runtime dependency from 8.22.1 to 8.23.2.
+- Update development tools and pinned CI and release actions.
 
 ## [4.1.1] - 2026-11-21
 
@@ -197,7 +203,8 @@ security setting is a protection that disappears without anyone noticing.
   for the life of the process.
 - A frame the client has already acknowledged is no longer replayed on resume.
 
-[unreleased]: https://github.com/AndrewGoldfinch/mud-web-proxy/compare/v4.1.1...HEAD
+[unreleased]: https://github.com/AndrewGoldfinch/mud-web-proxy/compare/v4.2.0...HEAD
+[4.2.0]: https://github.com/AndrewGoldfinch/mud-web-proxy/compare/v4.1.1...v4.2.0
 [4.1.1]: https://github.com/AndrewGoldfinch/mud-web-proxy/compare/v4.0.1...v4.1.1
 [4.0.1]: https://github.com/AndrewGoldfinch/mud-web-proxy/compare/v4.0.0...v4.0.1
 [4.0.0]: https://github.com/AndrewGoldfinch/mud-web-proxy/releases/tag/v4.0.0
