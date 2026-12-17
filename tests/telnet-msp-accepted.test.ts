@@ -13,6 +13,7 @@ import { TelnetParser } from '../src/telnet-parser.js';
 import type { Session } from '../src/session.js';
 
 const IAC = 255;
+const DONT = 254;
 const DO = 253;
 const WONT = 252;
 const WILL = 251;
@@ -28,7 +29,6 @@ function harness(): ParserHarness {
   const bytes: number[] = [];
   const session = asDouble<Session>()({
     id: 'msp-test-session',
-    echoOn: true,
     sendToMud: (data: Buffer) => {
       bytes.push(...data);
     },
@@ -49,12 +49,32 @@ describe('an MSP offer is accepted', () => {
     expect(sent()).toEqual([IAC, DO, MSP]);
   });
 
-  test('an offer made again after IAC WONT MSP is accepted again', () => {
+  test('an offer split across two reads is accepted', () => {
+    const { parser, sent } = harness();
+    parser.process(Buffer.from([IAC, WILL]));
+    parser.process(Buffer.from([MSP]));
+    expect(sent()).toEqual([IAC, DO, MSP]);
+  });
+
+  test('IAC WONT MSP is confirmed, and a later offer is accepted', () => {
     const { parser, sent } = harness();
     parser.process(Buffer.from([IAC, WILL, MSP]));
     parser.process(Buffer.from([IAC, WONT, MSP]));
+    expect(sent()).toEqual([IAC, DO, MSP, IAC, DONT, MSP]);
     parser.process(Buffer.from([IAC, WILL, MSP]));
-    expect(sent()).toEqual([IAC, DO, MSP, IAC, DO, MSP]);
+    expect(sent().slice(6)).toEqual([IAC, DO, MSP]);
+  });
+
+  test('IAC WONT MSP is not answered when MSP is already off', () => {
+    const { parser, sent } = harness();
+    parser.process(Buffer.from([IAC, WONT, MSP]));
+    expect(sent()).toEqual([]);
+  });
+
+  test('IAC DO MSP is refused, since the proxy never sends sound tags', () => {
+    const { parser, sent } = harness();
+    parser.process(Buffer.from([IAC, DO, MSP]));
+    expect(sent()).toEqual([IAC, WONT, MSP]);
   });
 
   test('sound tags reach the client unchanged in the text', () => {
@@ -63,6 +83,8 @@ describe('an MSP offer is accepted', () => {
     const result = parser.process(
       Buffer.concat([Buffer.from([IAC, WILL, MSP]), Buffer.from(tag)]),
     );
-    expect(result.text.toString()).toBe(tag);
+    expect(result.segments).toEqual([
+      { kind: 'text', data: Buffer.from(tag) },
+    ]);
   });
 });

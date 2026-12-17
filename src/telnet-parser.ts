@@ -397,8 +397,12 @@ export class TelnetParser {
         if (cmd === WILL && !this.mspNegotiated) {
           this.mspNegotiated = true;
           this.writeToMud(Buffer.from([IAC, DO, MSP]));
-        } else if (cmd === WONT) {
+        } else if (cmd === WONT && this.mspNegotiated) {
           this.mspNegotiated = false;
+          this.writeToMud(Buffer.from([IAC, DONT, MSP]));
+        } else if (cmd === DO) {
+          // Only the MUD sends sound tags
+          this.writeToMud(Buffer.from([IAC, WONT, MSP]));
         }
         break;
 

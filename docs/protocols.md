@@ -237,7 +237,8 @@ MUD output. `payload` is base64. Decode it, and don't render it directly.
 
 The proxy accepts MSP (MUD Sound Protocol) when the MUD offers it, so the text
 can contain `!!SOUND(...)` and `!!MUSIC(...)` lines. Remove them before display,
-even if you don't play sounds.
+even if you don't play sounds. A tag can be split across two `data` frames.
+Replayed frames contain tags too, so don't play sounds from those.
 
 ```json
 { "type": "data", "seq": 413, "payload": "SGVsbG8sIHdvcmxkLg==" }
@@ -423,6 +424,7 @@ client doesn't implement telnet itself:
 | GMCP and ATCP  | Surfaced as `gmcp` envelopes in the typed protocol    |
 | MSDP           | Surfaced as `erionMSDP` envelopes to opted-in sockets |
 | MXP            | In-band markup, passed through in `data`              |
+| MSP            | Sound tags in `data`; typed protocol only             |
 | TTYPE          | Terminal type, answered on your behalf                |
 | CHARSET, UTF-8 | Character set negotiation                             |
 | NAWS           | Window size, driven by your `naws` messages           |
