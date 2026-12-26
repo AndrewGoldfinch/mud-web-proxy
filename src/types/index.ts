@@ -280,6 +280,7 @@ export interface GMCPResponse {
 export interface ErrorResponse {
   type: 'error';
   code:
+    | 'input_refused'
     | 'invalid_resume'
     | 'session_expired'
     | 'rate_limited'
