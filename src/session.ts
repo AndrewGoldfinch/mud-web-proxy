@@ -24,6 +24,9 @@ import type {
 import { CircularBuffer } from './circular-buffer';
 import { TelnetParser } from './telnet-parser';
 
+/** How much input is held for a game that is still being dialed. */
+export const MAX_HELD_INPUT_BYTES = 64 * 1024;
+
 export class Session {
   id: string;
   authToken: string;
@@ -41,6 +44,9 @@ export class Session {
   telnet: TelnetSocket | null = null;
   telnetConnected = false;
   private connectAbortController?: AbortController;
+  /** Input that arrived during the dial. May hold a password: never log it. */
+  private heldInput: string[] = [];
+  private heldInputBytes = 0;
 
   clients: Set<SocketExtended> = new Set();
   clientConnected = false;
@@ -145,11 +151,14 @@ export class Session {
           if (this.connectAbortController === controller) {
             this.connectAbortController = undefined;
           }
+          // In the same tick as the handoff, so no later input gets ahead.
+          for (const text of this.takeHeldInput()) this.sendToMud(text);
         },
       });
     } finally {
       if (this.connectAbortController === controller) {
         this.connectAbortController = undefined;
+        this.takeHeldInput();
       }
     }
   }
@@ -313,6 +322,30 @@ export class Session {
   }
 
   /**
+   * Send a client's input to the MUD, holding it while the dial is under way:
+   * clients are told the session exists before the MUD is reached.
+   * Returns false only when there is no room to hold it.
+   */
+  sendInput(text: string): boolean {
+    if (this.telnetConnected || !this.connectAbortController) {
+      this.sendToMud(text);
+      return true;
+    }
+    const bytes = Buffer.byteLength(text);
+    if (this.heldInputBytes + bytes > MAX_HELD_INPUT_BYTES) return false;
+    this.heldInput.push(text);
+    this.heldInputBytes += bytes;
+    return true;
+  }
+
+  private takeHeldInput(): string[] {
+    const held = this.heldInput;
+    this.heldInput = [];
+    this.heldInputBytes = 0;
+    return held;
+  }
+
+  /**
    * Buffer processed MUD output
    */
   bufferOutput(processed: ProcessedData): BufferChunk {
@@ -419,6 +452,7 @@ export class Session {
     const pendingController = this.connectAbortController;
     this.connectAbortController = undefined;
     pendingController?.abort();
+    this.takeHeldInput();
 
     // Close all WebSocket clients
     for (const client of this.clients) {
