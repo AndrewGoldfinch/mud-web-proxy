@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [4.2.1] - 2026-12-26
+
 ### Fixed
 
 - Input that a typed client sends while the proxy is still connecting to the
@@ -14,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   be dropped silently, for up to four seconds with a game that ignores the TLS
   attempt. At most 64 KiB is held; more is refused with an `input_refused`
   error.
+
+### Changed
+
+- Update the ws runtime dependency from 8.23.2 to 8.23.3.
+- Update development tools and pinned CI actions.
 
 ## [4.2.0] - 2026-12-17
 
@@ -209,7 +218,8 @@ security setting is a protection that disappears without anyone noticing.
   for the life of the process.
 - A frame the client has already acknowledged is no longer replayed on resume.
 
-[unreleased]: https://github.com/AndrewGoldfinch/mud-web-proxy/compare/v4.2.0...HEAD
+[unreleased]: https://github.com/AndrewGoldfinch/mud-web-proxy/compare/v4.2.1...HEAD
+[4.2.1]: https://github.com/AndrewGoldfinch/mud-web-proxy/compare/v4.2.0...v4.2.1
 [4.2.0]: https://github.com/AndrewGoldfinch/mud-web-proxy/compare/v4.1.1...v4.2.0
 [4.1.1]: https://github.com/AndrewGoldfinch/mud-web-proxy/compare/v4.0.1...v4.1.1
 [4.0.1]: https://github.com/AndrewGoldfinch/mud-web-proxy/compare/v4.0.0...v4.0.1
