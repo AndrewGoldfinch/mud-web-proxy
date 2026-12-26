@@ -119,6 +119,7 @@ export class Session {
     }
 
     this.connectAbortController?.abort();
+    this.takeHeldInput();
     const controller = new AbortController();
     this.connectAbortController = controller;
 
@@ -331,6 +332,7 @@ export class Session {
       this.sendToMud(text);
       return true;
     }
+    if (text === '') return true;
     const bytes = Buffer.byteLength(text);
     if (this.heldInputBytes + bytes > MAX_HELD_INPUT_BYTES) return false;
     this.heldInput.push(text);

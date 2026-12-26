@@ -123,6 +123,35 @@ describe('input sent while the game is being dialed', () => {
     expect(game.received()).toEqual([]);
   });
 
+  test('is discarded when another dial replaces this one', async () => {
+    const game = await startGame(true);
+    const session = newSession(game.port);
+    const replaced = session.connect();
+    session.sendInput('secret\r\n');
+    const connecting = session.connect();
+    session.sendInput('hello\r\n');
+    await expect(replaced).rejects.toThrow();
+    await connecting;
+    await waitUntil(() => game.received().length > 0);
+    expect(game.received()).toEqual(['hello\r\n']);
+  });
+
+  test('takes no room when it is empty', async () => {
+    const game = await startGame(true);
+    const session = newSession(game.port);
+    const connecting = session.connect();
+    const sent: (string | Buffer)[] = [];
+    const send = session.sendToMud.bind(session);
+    session.sendToMud = (data: string | Buffer): boolean => {
+      sent.push(data);
+      return send(data);
+    };
+    expect(session.sendInput('')).toBe(true);
+    expect(session.sendInput('look\r\n')).toBe(true);
+    await connecting;
+    expect(sent).toEqual(['look\r\n']);
+  });
+
   test('is refused beyond the limit, keeping what was held', async () => {
     const game = await startGame(true);
     const session = newSession(game.port);
