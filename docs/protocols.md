@@ -309,6 +309,7 @@ The upstream MUD connection ended.
 | Code                | Means                                                                                                           |
 | ------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `invalid_request`   | Malformed message, unknown type, out-of-bounds field, target not permitted, or a second `connect` on one socket |
+| `input_refused`     | More than 64 KiB of input arrived before the game connection was up. The connection continues                   |
 | `invalid_resume`    | `sessionId` or `token` did not match                                                                            |
 | `session_expired`   | The session is gone: timed out, reclaimed, or lost to a restart                                                 |
 | `connection_failed` | The proxy could not reach the MUD                                                                               |

@@ -815,7 +815,13 @@ export class SessionIntegration {
       return;
     }
 
-    session.sendToMud(msg.text);
+    if (!session.sendInput(msg.text)) {
+      this.sendError(
+        socket,
+        'input_refused',
+        'Too much input before the game connection was up',
+      );
+    }
   }
 
   /**

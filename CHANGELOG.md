@@ -7,7 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Nothing yet.
+### Fixed
+
+- Input that a typed client sends while the proxy is still connecting to the
+  game now reaches the game, in order, once the connection is up. It used to
+  be dropped silently, for up to four seconds with a game that ignores the TLS
+  attempt. At most 64 KiB is held; more is refused with an `input_refused`
+  error.
 
 ## [4.2.0] - 2026-12-17
 
